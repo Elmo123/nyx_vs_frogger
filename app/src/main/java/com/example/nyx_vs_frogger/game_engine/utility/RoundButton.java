@@ -48,12 +48,20 @@ public class RoundButton {
     }
 
     public boolean onTouch(MotionEvent event) {
-        float dx = event.getX() - x;
-        float dy = event.getY() - y;
+
+        int action = event.getActionMasked();
+        int index = event.getActionIndex();
+
+        float tx = event.getX(index);
+        float ty = event.getY(index);
+
+        float dx = tx - x;
+        float dy = ty - y;
         boolean inside = dx * dx + dy * dy <= radius * radius;
 
-        switch (event.getAction()) {
+        switch (action) {
             case MotionEvent.ACTION_DOWN:
+            case MotionEvent.ACTION_POINTER_DOWN:
                 if (inside) {
                     isPressed = true;
                     if (listener != null) listener.onPress();
@@ -62,6 +70,7 @@ public class RoundButton {
                 break;
 
             case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_POINTER_UP:
             case MotionEvent.ACTION_CANCEL:
                 isPressed = false;
                 break;

@@ -13,6 +13,8 @@ public class Joystick {
     private float knobX, knobY;
     private boolean active = false;
 
+    private int activePointerId = -1;   // <--- IMPORTANT
+
     public float dx = 0;
     public float dy = 0;
     public boolean visible = false;
@@ -56,26 +58,44 @@ public class Joystick {
     }
 
     public void onTouch(MotionEvent event) {
-        float x = event.getX();
-        float y = event.getY();
 
-        switch (event.getAction()) {
+        int action = event.getActionMasked();
+        int index = event.getActionIndex();
+        int pointerId = event.getPointerId(index);
+
+        float x = event.getX(index);
+        float y = event.getY(index);
+
+        switch (action) {
+
             case MotionEvent.ACTION_DOWN:
-                if (distance(x, y, centerX, centerY) < baseRadius) {
+            case MotionEvent.ACTION_POINTER_DOWN:
+
+                // Only activate joystick if THIS pointer is inside it
+                if (!active && distance(x, y, centerX, centerY) < baseRadius) {
                     active = true;
+                    activePointerId = pointerId;
                 }
                 break;
 
             case MotionEvent.ACTION_MOVE:
-                if (active) {
-                    float dxRaw = x - centerX;
-                    float dyRaw = y - centerY;
 
-                    float dist = (float)Math.sqrt(dxRaw*dxRaw + dyRaw*dyRaw);
+                if (active) {
+                    // Find the pointer that controls the joystick
+                    int pIndex = event.findPointerIndex(activePointerId);
+                    if (pIndex == -1) break;
+
+                    float px = event.getX(pIndex);
+                    float py = event.getY(pIndex);
+
+                    float dxRaw = px - centerX;
+                    float dyRaw = py - centerY;
+
+                    float dist = (float) Math.sqrt(dxRaw * dxRaw + dyRaw * dyRaw);
 
                     if (dist < baseRadius) {
-                        knobX = x;
-                        knobY = y;
+                        knobX = px;
+                        knobY = py;
                     } else {
                         knobX = centerX + (dxRaw / dist) * baseRadius;
                         knobY = centerY + (dyRaw / dist) * baseRadius;
@@ -87,10 +107,17 @@ public class Joystick {
                 break;
 
             case MotionEvent.ACTION_UP:
-                active = false;
-                knobX = centerX;
-                knobY = centerY;
-                dx = dy = 0;
+            case MotionEvent.ACTION_POINTER_UP:
+
+                // If the pointer that controlled joystick is lifted
+                if (pointerId == activePointerId) {
+                    active = false;
+                    activePointerId = -1;
+
+                    knobX = centerX;
+                    knobY = centerY;
+                    dx = dy = 0;
+                }
                 break;
         }
     }
@@ -98,6 +125,6 @@ public class Joystick {
     private float distance(float x1, float y1, float x2, float y2) {
         float dx = x1 - x2;
         float dy = y1 - y2;
-        return (float)Math.sqrt(dx*dx + dy*dy);
+        return (float) Math.sqrt(dx * dx + dy * dy);
     }
 }

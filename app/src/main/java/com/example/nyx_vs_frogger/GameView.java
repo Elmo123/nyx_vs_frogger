@@ -44,6 +44,12 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Obj
     public GameView(Context context) {
         super(context);
 
+        setFocusable(true);
+        setFocusableInTouchMode(true);
+        setClickable(true);
+        setLongClickable(true);
+        setOnTouchListener(null); // ensure no single-touch listener overrides
+
         // 1. Load JSON FIRST (blocking, safe)
         try {
             JSONObject worldJson = new JSONObject(helpers.loadJSON(context, "world.json"));
@@ -192,12 +198,27 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Obj
     @Override
     public boolean onTouchEvent(MotionEvent event) {
 
-        // Joystick first
-        joystick.onTouch(event);
+        int action = event.getActionMasked();
+        int index = event.getActionIndex();
 
-        // Buttons
-        if (buttonA != null && buttonA.onTouch(event)) return true;
-        if (buttonB != null && buttonB.onTouch(event)) return true;
+        switch (action) {
+
+            case MotionEvent.ACTION_DOWN:
+            case MotionEvent.ACTION_POINTER_DOWN:
+            case MotionEvent.ACTION_MOVE:
+                joystick.onTouch(event);
+                if (buttonA != null) buttonA.onTouch(event);
+                if (buttonB != null) buttonB.onTouch(event);
+                break;
+
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_POINTER_UP:
+            case MotionEvent.ACTION_CANCEL:
+                joystick.onTouch(event);
+                if (buttonA != null) buttonA.onTouch(event);
+                if (buttonB != null) buttonB.onTouch(event);
+                break;
+        }
 
         return true;
     }

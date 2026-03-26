@@ -145,16 +145,20 @@ public class Player extends GameObject {
 
     @Override
     public void update() {
-        speedX = joystick.dx * 5f;
 
-        if (hasGravity && !isGrounded) {
-            if (speedY + gravityPerFrame >= gravity) {
-                speedY = gravity;
+        // Lock moving during action
+        if (!isActionLocked) {
+            speedX = joystick.dx * 5f;
+
+            if (hasGravity && !isGrounded) {
+                if (speedY + gravityPerFrame >= gravity) {
+                    speedY = gravity;
+                } else {
+                    speedY += gravityPerFrame;
+                }
             } else {
-                speedY += gravityPerFrame;
+                speedY = joystick.dy * 5f;
             }
-        } else {
-            speedY = joystick.dy * 5f;
         }
 
         updateAction();
