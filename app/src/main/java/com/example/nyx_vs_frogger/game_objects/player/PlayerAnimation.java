@@ -38,6 +38,12 @@ public class PlayerAnimation {
                 state.bufferedAction == ObjectAction.DASH &&
                 canCancel(state.lockedAction, anim.currentFrame)) {
 
+            // Apply buffered direction immediately on cancel
+            if (state.bufferedFacingRight != null) {
+                state.facingRight = state.bufferedFacingRight;
+                state.bufferedFacingRight = null;
+            }
+
             // Perform cancel
             state.lockedAction = ObjectAction.DASH;
             state.bufferedAction = null;
@@ -55,6 +61,12 @@ public class PlayerAnimation {
             if (anim.isFinished) {
 
                 state.isActionLocked = false;
+
+                // Apply buffered direction
+                if (state.bufferedFacingRight != null) {
+                    state.facingRight = state.bufferedFacingRight;
+                    state.bufferedFacingRight = null;
+                }
 
                 if (state.bufferedAction != null) {
                     state.lockedAction = state.bufferedAction;

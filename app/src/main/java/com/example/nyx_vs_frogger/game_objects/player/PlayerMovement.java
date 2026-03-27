@@ -25,12 +25,23 @@ public class PlayerMovement {
 
     public void update() {
 
+        speedX = state.isActionLocked ? 0 : joystick.dx * 5f;
+
+        // Direction input is ALWAYS read
+        if (joystick.dx > 0.1f) {
+            if (!state.isActionLocked)
+                state.facingRight = true;
+            else
+                state.bufferedFacingRight = true;
+
+        } else if (joystick.dx < -0.1f) {
+            if (!state.isActionLocked)
+                state.facingRight = false;
+            else
+                state.bufferedFacingRight = false;
+        }
+
         if (!state.isActionLocked) {
-
-            speedX = joystick.dx * 5f;
-
-            if (speedX > 0.1f) state.facingRight = true;
-            else if (speedX < -0.1f) state.facingRight = false;
 
             if (player.hasGravity) {
                 if (!state.isGrounded) {
