@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
+import android.graphics.Matrix;
 
 import com.example.nyx_vs_frogger.GameObjectType;
 import com.example.nyx_vs_frogger.game_engine.objects.GameObject;
@@ -18,13 +19,14 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Objects;
 
 public class Player extends GameObject {
 
     private Bitmap sprite;
 
-    private Map<ObjectAction, ObjectAnimation> animations = new HashMap<>();
+    private Map<ObjectAction, ObjectAnimation> animationsRight = new HashMap<>();
+    private Map<ObjectAction, ObjectAnimation> animationsLeft = new HashMap<>();
+
     private ObjectAction currentAction = ObjectAction.IDLE;
 
     private WorldMap world;
@@ -40,6 +42,8 @@ public class Player extends GameObject {
     private boolean isActionLocked = false;
     private ObjectAction lockedAction = null;
     private ObjectAction bufferedAction = null;
+
+    private boolean facingRight = true;
 
     public Player(Context ctx, float x, float y,
                   int spriteWidth, int spriteHeight,
@@ -67,29 +71,52 @@ public class Player extends GameObject {
         this.joystick = joystick;
     }
 
+    // ---------------------------------------------------------
+    // LOAD ANIMATIONS (RIGHT + LEFT) WITH FRAME SLICING
+    // ---------------------------------------------------------
     private void loadAnimations(Context ctx) {
-        animations.put(ObjectAction.IDLE,
-                new ObjectAnimation(loadFrames(ctx, "ln_idle.png", 7), 7, 4));
 
-        animations.put(ObjectAction.RUN,
-                new ObjectAnimation(loadFrames(ctx, "ln_run.png", 8), 8, 4));
+        // IDLE (7 frames)
+        addAnimation(ctx, ObjectAction.IDLE, "ln_idle.png", 7, 0, 7, 4);
 
-        animations.put(ObjectAction.ATTACK,
-                new ObjectAnimation(loadFrames(ctx, "ln_attack2.png", 15), 8, 4));
+        // RUN (8 frames)
+        addAnimation(ctx, ObjectAction.RUN, "ln_run.png", 8, 0, 8, 4);
 
-        animations.put(ObjectAction.ATTACK2,
-                new ObjectAnimation(loadFrames(ctx, "ln_attack2.png", 15), 7, 4, 8));
+        // ATTACK (first 8 frames of 15)
+        addAnimation(ctx, ObjectAction.ATTACK, "ln_attack2.png", 15, 8, 7, 4);
 
+        // ATTACK2 (frames 8–14 → 7 frames)
+        addAnimation(ctx, ObjectAction.ATTACK2, "ln_attack2.png", 15, 0, 8, 4);
 
-        animations.put(ObjectAction.FALL,
-                new ObjectAnimation(loadFrames(ctx, "ln_fall.png", 4), 4, 4));
+        // FALL (4 frames)
+        addAnimation(ctx, ObjectAction.FALL, "ln_fall.png", 4, 0, 4, 4);
 
-        animations.put(ObjectAction.DASH,
-                new ObjectAnimation(loadFrames(ctx, "ln_dash.png", 12), 12, 4));
+        // DASH (12 frames)
+        addAnimation(ctx, ObjectAction.DASH, "ln_dash.png", 12, 0, 12, 1);
 
-        sprite = animations.get(ObjectAction.IDLE).GetFrame();
+        sprite = animationsRight.get(ObjectAction.IDLE).GetFrame();
     }
 
+    private void addAnimation(Context ctx, ObjectAction action,
+                              String file, int totalFrames,
+                              int startFrame, int usedFrames,
+                              int framesPerAnim) {
+
+        Bitmap[] fullFrames = loadFrames(ctx, file, totalFrames);
+
+        Bitmap[] slicedRight = sliceFrames(fullFrames, startFrame, usedFrames);
+        Bitmap[] slicedLeft = flipFrames(slicedRight);
+
+        animationsRight.put(action,
+                new ObjectAnimation(slicedRight, usedFrames, framesPerAnim));
+
+        animationsLeft.put(action,
+                new ObjectAnimation(slicedLeft, usedFrames, framesPerAnim));
+    }
+
+    // ---------------------------------------------------------
+    // LOAD FRAMES FROM SPRITE SHEET
+    // ---------------------------------------------------------
     private Bitmap[] loadFrames(Context ctx, String file, int frameCount) {
         try (InputStream is = ctx.getAssets().open(file)) {
             Bitmap sheet = BitmapFactory.decodeStream(is);
@@ -112,25 +139,59 @@ public class Player extends GameObject {
         }
     }
 
+    // ---------------------------------------------------------
+    // SLICE ONLY THE FRAMES NEEDED
+    // ---------------------------------------------------------
+    private Bitmap[] sliceFrames(Bitmap[] src, int start, int count) {
+        Bitmap[] out = new Bitmap[count];
+        for (int i = 0; i < count; i++) {
+            out[i] = src[start + i];
+        }
+        return out;
+    }
+
+    // ---------------------------------------------------------
+    // PRE-FLIP FRAMES FOR LEFT SIDE
+    // ---------------------------------------------------------
+    private Bitmap[] flipFrames(Bitmap[] src) {
+        Bitmap[] flipped = new Bitmap[src.length];
+
+        Matrix m = new Matrix();
+        m.preScale(-1, 1);
+
+        for (int i = 0; i < src.length; i++) {
+            flipped[i] = Bitmap.createBitmap(src[i], 0, 0,
+                    src[i].getWidth(), src[i].getHeight(), m, true);
+        }
+
+        return flipped;
+    }
+
+    // ---------------------------------------------------------
+    // ACTION TRIGGERS
+    // ---------------------------------------------------------
     public void triggerAttack() {
 
-        // If locked, buffer the next attack
+        // If action is locked, allow buffering ONLY if buffer is empty
         if (isActionLocked) {
 
-            // If current locked action is ATTACK, buffer ATTACK2
-            if (lockedAction == ObjectAction.ATTACK) {
-                bufferedAction = ObjectAction.ATTACK2;
-            } else {
-                // Otherwise buffer normal ATTACK
-                bufferedAction = ObjectAction.ATTACK;
+            if (bufferedAction == null) {
+                if (lockedAction == ObjectAction.ATTACK) {
+                    bufferedAction = ObjectAction.ATTACK2;
+                } else {
+                    bufferedAction = ObjectAction.ATTACK;
+                }
             }
+
             return;
         }
 
         // If free, start ATTACK immediately
         lockedAction = ObjectAction.ATTACK;
         isActionLocked = true;
-        animations.get(ObjectAction.ATTACK).reset();
+
+        animationsRight.get(ObjectAction.ATTACK).reset();
+        animationsLeft.get(ObjectAction.ATTACK).reset();
     }
     public void triggerDash() {
         if (isActionLocked) {
@@ -140,23 +201,26 @@ public class Player extends GameObject {
 
         lockedAction = ObjectAction.DASH;
         isActionLocked = true;
-        animations.get(ObjectAction.DASH).reset();
+
+        animationsRight.get(ObjectAction.DASH).reset();
+        animationsLeft.get(ObjectAction.DASH).reset();
     }
 
+    // ---------------------------------------------------------
+    // UPDATE LOOP
+    // ---------------------------------------------------------
     @Override
     public void update() {
 
-        // Lock moving during action
         if (!isActionLocked) {
             speedX = joystick.dx * 5f;
 
+            if (speedX > 0.1f) facingRight = true;
+            else if (speedX < -0.1f) facingRight = false;
+
             if (hasGravity) {
                 if (!isGrounded) {
-                    if (speedY + gravityPerFrame >= gravity) {
-                        speedY = gravity;
-                    } else {
-                        speedY += gravityPerFrame;
-                    }
+                    speedY = Math.min(speedY + gravityPerFrame, gravity);
                 }
             } else {
                 speedY = joystick.dy * 5f;
@@ -173,20 +237,24 @@ public class Player extends GameObject {
 
     private void updateAction() {
 
-        // If locked, stay in locked action
         if (isActionLocked) {
             currentAction = lockedAction;
 
-            // When animation finishes
-            if (animations.get(lockedAction).isFinished) {
+            // Use the same animation instance that is being advanced in updateAnimation()
+            ObjectAnimation anim = facingRight
+                    ? animationsRight.get(lockedAction)
+                    : animationsLeft.get(lockedAction);
+
+            if (anim.isFinished) {
                 isActionLocked = false;
 
                 if (bufferedAction != null) {
-                    // Immediately start buffered action
                     lockedAction = bufferedAction;
                     bufferedAction = null;
                     isActionLocked = true;
-                    animations.get(lockedAction).reset();
+
+                    animationsRight.get(lockedAction).reset();
+                    animationsLeft.get(lockedAction).reset();
                 } else {
                     lockedAction = null;
                 }
@@ -194,38 +262,52 @@ public class Player extends GameObject {
             return;
         }
 
-        // Normal movement-based actions
         if (!isGrounded && speedY > 0) {
             currentAction = ObjectAction.FALL;
-        }/* else if (!isGrounded && speedY < 0) {
-            currentAction = ObjectAction.JUMP;
-        } */else if (Math.abs(speedX) > 0.1f) {
+        } else if (Math.abs(speedX) > 0.1f) {
             currentAction = ObjectAction.RUN;
         } else {
             currentAction = ObjectAction.IDLE;
         }
     }
     private void updateAnimation() {
-        ObjectAnimation anim = animations.get(currentAction);
+        ObjectAnimation anim = facingRight
+                ? animationsRight.get(currentAction)
+                : animationsLeft.get(currentAction);
 
-        if (anim == null) {
-            throw new RuntimeException("Missing animation for action: " + currentAction);
+        int frame = anim.currentFrame;
+        float attackMoveDistance = 10f;
+
+        if (currentAction == ObjectAction.ATTACK) {
+            if (frame == 1) {
+                x += facingRight ? attackMoveDistance : -attackMoveDistance;
+            }
+        }
+
+        if (currentAction == ObjectAction.ATTACK2) {
+            if (frame == 2 || frame == 3 || frame == 4) {
+                x += facingRight ? 2*attackMoveDistance : 2*-attackMoveDistance;
+            }
+        }
+
+        if (currentAction == ObjectAction.DASH) {
+            x += facingRight ? attackMoveDistance : -attackMoveDistance;
         }
 
         sprite = anim.GetFrame();
     }
 
+    // ---------------------------------------------------------
+    // DRAW
+    // ---------------------------------------------------------
     @Override
     public void draw(Canvas canvas, int cameraX, int cameraY) {
         if (sprite == null) return;
 
-        float drawX = x - cameraX;
-        float drawY = y - cameraY;
+        float drawX = x - cameraX - hitboxOffsetX;
+        float drawY = y - cameraY - hitboxOffsetY;
 
-        float drawSpriteX = drawX - hitboxOffsetX;
-        float drawSpriteY = drawY - hitboxOffsetY;
-
-        canvas.drawBitmap(sprite, drawSpriteX, drawSpriteY, null);
+        canvas.drawBitmap(sprite, drawX, drawY, null);
     }
 
     @Override
@@ -233,6 +315,9 @@ public class Player extends GameObject {
         System.out.println("Player collided with " + other);
     }
 
+    // ---------------------------------------------------------
+    // MOVEMENT + COLLISION
+    // ---------------------------------------------------------
     public void move(WorldMap world, TileSet tileSet, int tileSize) {
         float left = getHitboxX();
         float right = left + getHitboxWidth();
@@ -260,7 +345,6 @@ public class Player extends GameObject {
                             helpers.isTileSolid(world, tileSet, right - CORNER_ALLOWANCE, bottom + speedY, tileSize);
 
             if (hit) {
-                // If landed
                 speedY = 0;
                 isGrounded = true;
             } else {
@@ -268,14 +352,12 @@ public class Player extends GameObject {
                 isGrounded = false;
             }
 
-
         } else if (speedY < 0) {
             boolean hit =
                     helpers.isTileSolid(world, tileSet, left + CORNER_ALLOWANCE, top + speedY, tileSize) ||
                             helpers.isTileSolid(world, tileSet, right - CORNER_ALLOWANCE, top + speedY, tileSize);
 
             if (hit) {
-                // Hit roof
                 speedY = 0;
             }
             y += speedY;

@@ -4,7 +4,7 @@ import android.graphics.Bitmap;
 
 public class ObjectAnimation {
     private Bitmap[] frames;   // animation frames
-    private int currentFrame = 0;
+    public int currentFrame = 0;
     private final int frameCnt;        // how many frames this animation uses
     private final int framesPerAnim;   // how many updates per frame
     private final int startingFrame;   // first frame index in the sheet
