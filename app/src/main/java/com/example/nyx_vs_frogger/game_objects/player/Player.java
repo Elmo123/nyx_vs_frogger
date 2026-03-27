@@ -150,15 +150,20 @@ public class Player extends GameObject {
         if (!isActionLocked) {
             speedX = joystick.dx * 5f;
 
-            if (hasGravity && !isGrounded) {
-                if (speedY + gravityPerFrame >= gravity) {
-                    speedY = gravity;
-                } else {
-                    speedY += gravityPerFrame;
+            if (hasGravity) {
+                if (!isGrounded) {
+                    if (speedY + gravityPerFrame >= gravity) {
+                        speedY = gravity;
+                    } else {
+                        speedY += gravityPerFrame;
+                    }
                 }
             } else {
                 speedY = joystick.dy * 5f;
             }
+        } else {
+            speedX = 0;
+            speedY = 0;
         }
 
         updateAction();
