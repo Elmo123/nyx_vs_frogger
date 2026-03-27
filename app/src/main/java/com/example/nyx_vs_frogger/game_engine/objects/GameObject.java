@@ -5,7 +5,8 @@ import android.graphics.Canvas;
 public abstract class GameObject {
 
     // Sprite position (top-left)
-    protected float x, y;
+    public float x;
+    public float y;
 
     // Sprite size (for drawing)
     protected int spriteWidth = 32;
@@ -16,8 +17,8 @@ public abstract class GameObject {
     protected int hitboxHeight = 32;
 
     // Hitbox offset from sprite origin
-    protected float hitboxOffsetX = 0;
-    protected float hitboxOffsetY = 0;
+    public float hitboxOffsetX = 0;
+    public float hitboxOffsetY = 0;
 
     // Type
     protected ObjectType type;
