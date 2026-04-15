@@ -1,4 +1,4 @@
 {
   "0": { "name": "air", "texture": "tile_purple.png", "solid": "false" },
-  "1": { "name": "ground", "texture": "tile_gray.png", "solid": "false" }
+  "1": { "name": "ground", "texture": "tile_gray.png", "solid": "true" }
 }

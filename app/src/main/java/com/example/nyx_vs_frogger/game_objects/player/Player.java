@@ -9,6 +9,7 @@ import com.example.nyx_vs_frogger.GameObjectType;
 import com.example.nyx_vs_frogger.game_engine.objects.GameObject;
 import com.example.nyx_vs_frogger.game_engine.objects.ObjectAction;
 import com.example.nyx_vs_frogger.game_engine.objects.ObjectAnimation;
+import com.example.nyx_vs_frogger.game_engine.utility.Helpers;
 import com.example.nyx_vs_frogger.game_engine.utility.Joystick;
 import com.example.nyx_vs_frogger.game_engine.world.TileSet;
 import com.example.nyx_vs_frogger.game_engine.world.WorldMap;
@@ -28,6 +29,7 @@ public class Player extends GameObject {
     private PlayerCombat combat;
     private PlayerAnimation animation;
     private PlayerRenderer renderer;
+    private Helpers helpers = new Helpers();
 
     private final Map<ObjectAction, ObjectAnimation> animRight = new HashMap<>();
     private final Map<ObjectAction, ObjectAnimation> animLeft = new HashMap<>();
@@ -51,8 +53,9 @@ public class Player extends GameObject {
         this.hitboxWidth = hitboxWidth;
         this.hitboxHeight = hitboxHeight;
 
-        this.hitboxOffsetX = spriteWidth / 2f - hitboxWidth / 2f;
-        this.hitboxOffsetY = spriteHeight / 2f - hitboxHeight / 2f;
+        hitboxOffsetX = (spriteWidth - hitboxWidth) / 2f;
+        // hitboxOffsetY = (spriteHeight - hitboxHeight) / 2f;
+        hitboxOffsetY = 128 + 10;
 
         loadAnimations(ctx);
 
@@ -86,52 +89,12 @@ public class Player extends GameObject {
                               int startFrame, int usedFrames,
                               int framesPerAnim) {
 
-        Bitmap[] full = loadFrames(ctx, file, totalFrames);
-        Bitmap[] sliced = slice(full, startFrame, usedFrames);
-        Bitmap[] flipped = flip(sliced);
+        Bitmap[] full = helpers.loadFrames(ctx, file, totalFrames, spriteWidth, spriteHeight);
+        Bitmap[] sliced = helpers.sliceBitmaps(full, startFrame, usedFrames);
+        Bitmap[] flipped = helpers.flipBitmaps(sliced);
 
         animRight.put(action, new ObjectAnimation(sliced, usedFrames, framesPerAnim));
         animLeft.put(action, new ObjectAnimation(flipped, usedFrames, framesPerAnim));
-    }
-
-    private Bitmap[] loadFrames(Context ctx, String file, int count) {
-        try (InputStream is = ctx.getAssets().open(file)) {
-            Bitmap sheet = BitmapFactory.decodeStream(is);
-
-            int fw = sheet.getWidth() / count;
-            int fh = sheet.getHeight();
-
-            Bitmap[] frames = new Bitmap[count];
-
-            for (int i = 0; i < count; i++) {
-                Bitmap f = Bitmap.createBitmap(sheet, i * fw, 0, fw, fh);
-                frames[i] = Bitmap.createScaledBitmap(f, spriteWidth, spriteHeight, true);
-            }
-
-            return frames;
-
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    private Bitmap[] slice(Bitmap[] src, int start, int count) {
-        Bitmap[] out = new Bitmap[count];
-        for (int i = 0; i < count; i++)
-            out[i] = src[start + i];
-        return out;
-    }
-
-    private Bitmap[] flip(Bitmap[] src) {
-        Bitmap[] out = new Bitmap[src.length];
-        Matrix m = new Matrix();
-        m.preScale(-1, 1);
-
-        for (int i = 0; i < src.length; i++)
-            out[i] = Bitmap.createBitmap(src[i], 0, 0,
-                    src[i].getWidth(), src[i].getHeight(), m, true);
-
-        return out;
     }
 
     // -----------------------------

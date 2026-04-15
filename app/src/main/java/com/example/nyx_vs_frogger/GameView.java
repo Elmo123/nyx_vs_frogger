@@ -19,6 +19,7 @@ import com.example.nyx_vs_frogger.game_engine.utility.RoundButton;
 import com.example.nyx_vs_frogger.game_engine.world.Tile;
 import com.example.nyx_vs_frogger.game_engine.world.TileSet;
 import com.example.nyx_vs_frogger.game_engine.world.WorldMap;
+import com.example.nyx_vs_frogger.game_objects.boss.frogger.BossFrogger;
 import com.example.nyx_vs_frogger.game_objects.player.Player;
 
 import org.json.JSONObject;
@@ -35,6 +36,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Obj
     private GameObjectManager objectManager = new GameObjectManager();
     private LightingEngine lighting = new LightingEngine();
     private Player player;
+    private BossFrogger frogger;
     private Helpers helpers = new Helpers();
     private final int TILE_SIZE = 256;
     private Joystick joystick;
@@ -63,12 +65,20 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Obj
             int spawnPointX = world.spawnPoint.getInt(0) * TILE_SIZE + (TILE_SIZE / 2);
             int spawnPointY = world.spawnPoint.getInt(1) * TILE_SIZE + (TILE_SIZE / 2);
 
-            player = new Player(context,spawnPointX, spawnPointY, 612, 612, 96, 96, world, tileSet, TILE_SIZE, joystick);
+            player = new Player(context,spawnPointX, spawnPointY, 720, 720, 60, 60, world, tileSet, TILE_SIZE, joystick);
             player.setGravityOn();
+
+            /* Template BOSS*/
+
+            frogger = new BossFrogger(context, spawnPointX, spawnPointY, 612, 612, 96, 96, world, tileSet, TILE_SIZE);
+            frogger.setGravityOn();
+
+            /* End BOSS template*/
 
             objectManager.initSpatialGrid(world.width * TILE_SIZE
                     , world.height * TILE_SIZE
                     , TILE_SIZE);
+            objectManager.add(frogger);
             objectManager.add(player);
 
             objectManager.setEventListener(this);
